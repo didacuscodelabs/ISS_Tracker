@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>ISS Live Tracker</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    body{margin:0;font-family:Arial,Helvetica,sans-serif}
+    header{padding:10px;background:#0b3b73;color:#fff}
+    #info{padding:10px}
+    #map{height:80vh}
+  </style>
+</head>
+<body>
+  <header>
+    <h2 style="margin:0">ISS Live Tracker</h2>
+  </header>
+  <div id="info">Cargando posición...</div>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const info = document.getElementById('info');
+    const map = L.map('map').setView([0,0], 2);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    const issIcon = L.icon({
+      iconUrl: 'https://upload.wikimedia.org/wikipedia/commons/d/dd/International_Space_Station.svg',
+      iconSize: [48, 32],
+      iconAnchor: [24, 16]
+    });
+
+    let marker = L.marker([0,0], {icon: issIcon}).addTo(map);
+    let trackCircle = L.circle([0,0], {radius: 40000}).addTo(map);
+
+    async function updateISS() {
+      try {
+        const res = await fetch('https://api.wheretheiss.at/v1/satellites/25544');
+        if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
+        const d = await res.json();
+        const { latitude, longitude, altitude, velocity, timestamp } = d;
+        marker.setLatLng([latitude, longitude]);
+        trackCircle.setLatLng([latitude, longitude]);
+        map.panTo([latitude, longitude], {animate: true, duration: 0.5});
+        info.innerHTML = `Lat: ${latitude.toFixed(4)}°, Lon: ${longitude.toFixed(4)}° — Alt: ${altitude.toFixed(1)} km — Vel: ${velocity.toFixed(1)} km/h<br>Última actualización: ${new Date(timestamp*1000).toLocaleString()}`;
+      } catch (err) {
+        console.error(err);
+        info.textContent = 'Error al obtener la posición: ' + err.message;
+      }
+    }
+
+    updateISS();
+    setInterval(updateISS, 5000); // actualiza cada 5s
+  </script>
+</body>
+</html>
